@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Outlet Operation Control Tower</title>
+<meta name="claude:search" content="An outlet retail operations dashboard with three views: store sales and gross margin against forecast and last year for a chosen week and quarter to date, month-end weeks of supply by division and department, and month-by-month inventory cost and units for distribution centers and stores. Navy and gray report styling with serif headings, filters, sortable tables and line charts.">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: internal ops report, calm and exact. IDEA: a printed weekly ops pack with tabbed sections.
+   PICTURE: TY/LY/forecast line charts. COLOUR+TYPE: Serena & Lily navy/gray, Playfair headings, Helvetica body.
+   LAYOUT: header rule, tabs, filter strip, KPI row, chart, table, method notes. */
+:root{color-scheme:light dark;--navy:light-dark(#1B3A57,#9DB8D6);--gray:light-dark(#8A8A82,#9A9A92);--hair:light-dark(#D9D8D2,#33363b);--body:light-dark(#3D3D38,#DCDCD6);--bg:light-dark(#FFFFFF,#14171b);--soft:light-dark(#EFEEEA,#22262c);--pos:light-dark(#2F6B4F,#7CC3A0);--neg:light-dark(#A23B2A,#E08A7A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--body);font:14px/1.5 'Helvetica Neue',Helvetica,Arial,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:32px max(4vw,16px) 40px}
+.caps{text-transform:uppercase;letter-spacing:1.2px;font-size:10.5px;color:var(--gray)}
+h1,h2,.serif{font-family:'Playfair Display',Georgia,serif;font-weight:400;color:var(--navy)}
+.note{font-size:12px;color:var(--gray);line-height:1.6;margin-top:10px}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><div class="wrap">
+
+<style>
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding-bottom:14px;border-bottom:2px solid var(--navy)}
+.wordmark{font-family:'Playfair Display',Georgia,serif;font-size:26px;letter-spacing:3px;color:var(--navy)}
+.meta{text-align:right;line-height:1.6}
+.meta i{font-style:italic;text-transform:none;letter-spacing:0;color:var(--navy);font-family:'Playfair Display',Georgia,serif;font-size:13px}
+.tabs{display:flex;gap:28px;margin-top:20px;border-bottom:1px solid var(--hair);flex-wrap:wrap}
+.tab{background:none;border:0;padding:10px 0 12px;min-height:44px;cursor:pointer;font:inherit;text-transform:uppercase;letter-spacing:1.2px;font-size:11px;color:var(--gray);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.on{color:var(--navy);border-bottom-color:var(--navy)}
+.tab:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+</style>
+<header>
+ <div><div class="wordmark">SERENA &amp; LILY</div></div>
+ <div class="meta caps">Outlet Operation Control Tower<br><span id="asof">Loading data…</span></div>
+</header>
+<nav class="tabs" role="tablist">
+ <button class="tab on" data-t="perf">Performance to forecast</button>
+ <button class="tab" data-t="wos">Month-end weeks of supply</button>
+ <button class="tab" data-t="inv">DC &amp; store inventory</button>
+</nav>
+
+<style>
+.view{display:none}.view.on{display:block}
+h1{font-size:clamp(26px,3.4vw,36px);line-height:1.1;margin:24px 0 4px;text-wrap:balance}
+.sub{color:var(--gray);font-size:13px;max-width:80ch}
+.filters{display:flex;flex-wrap:wrap;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);margin-top:20px}
+.f{padding:10px 18px 10px 0;margin-right:18px;border-right:1px solid var(--hair);flex:1 1 170px}
+.f:last-child{border-right:0}
+.f label{display:block;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--gray);margin-bottom:4px}
+.f select{width:100%;font:inherit;font-size:16px;color:var(--navy);border:0;border-bottom:1px solid var(--navy);background:transparent;padding:6px 0;min-height:40px;border-radius:0}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--hair);background:transparent;color:var(--navy);padding:8px 12px;min-height:40px;font-size:11px;letter-spacing:.8px;text-transform:uppercase;cursor:pointer}
+.chip.on{background:var(--navy);color:var(--bg);border-color:var(--navy)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:20px;border-bottom:1px solid var(--hair)}
+.kpi{padding:16px 16px 18px 0}.kpi+.kpi{border-left:1px solid var(--hair);padding-left:16px}
+.kpi .v{font-family:'Playfair Display',Georgia,serif;font-size:clamp(24px,3vw,34px);color:var(--navy);margin:6px 0 4px;line-height:1.1;white-space:nowrap}
+.kpi .n{font-size:12px;color:var(--gray);line-height:1.5}
+.section{margin-top:36px}
+h2{font-size:22px;margin:4px 0 2px}
+.h2s{color:var(--gray);font-size:13px;margin-bottom:12px}
+.fig{position:relative;height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--gray);margin:4px 0 8px}
+.legend span::before{content:"";display:inline-block;width:18px;height:0;border-top:2px solid var(--c);margin-right:6px;vertical-align:middle}
+.legend span.d::before{border-top-style:dashed}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:10px;letter-spacing:1.1px;text-transform:uppercase;color:var(--gray);text-align:right;font-weight:600;border-bottom:1px solid var(--navy);padding:8px 6px;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th.grp{text-align:center;border-bottom:1px solid var(--hair)}
+td{padding:8px 6px;border-bottom:1px solid var(--hair);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td:first-child{color:var(--navy);font-weight:600}
+tr.tot td{border-top:1px solid var(--navy);font-weight:600;color:var(--navy)}
+tr.mute td{color:var(--gray);font-weight:400}
+tr.div td{background:var(--soft);cursor:pointer}
+tr.div td:first-child::before{content:"▸ ";color:var(--gray)}
+tr.div.open td:first-child::before{content:"▾ "}
+tr.dept td:first-child{padding-left:26px;font-weight:400;color:var(--body)}
+.bl{border-left:1px solid var(--hair)}
+@media(max-width:760px){.kpis{grid-template-columns:1fr 1fr}.kpi:nth-child(3){border-left:0;padding-left:0}.fig{height:240px}.f{border-right:0}}
+</style>
+
+<!-- PERFORMANCE -->
+<section class="view on" id="perf">
+ <div class="caps" style="margin-top:22px">Store performance · Net sales &amp; gross margin</div>
+ <h1 id="pTitle">Store performance to forecast</h1>
+ <div class="sub" id="pSub"></div>
+ <div class="filters">
+  <div class="f"><label for="pWeek">Fiscal week (prior week)</label><select id="pWeek"></select></div>
+  <div class="f"><label for="pStore">Chart scope</label><select id="pStore"></select></div>
+  <div class="f"><label>Measure</label><div class="seg" id="pMeas"><button class="chip on" data-m="0">Net sales</button><button class="chip" data-m="1">GM$</button></div></div>
+ </div>
+ <div class="kpis" id="pK"></div>
+ <div class="section">
+  <div class="caps">Trend</div>
+  <h2 id="pChT">Weekly actual vs. forecast vs. LY</h2>
+  <div class="legend"><span style="--c:var(--navy)">TY actual</span><span class="d" style="--c:#B08D57">Forecast</span><span style="--c:var(--gray)">LY</span></div>
+  <div class="fig"><svg id="pCh"></svg></div>
+ </div>
+ <div class="section">
+  <div class="caps">By store</div>
+  <h2 id="pTblT">Prior week, quarter to date &amp; year to date</h2>
+  <div class="h2s">Actual vs. forecast vs. last year. $ vs. forecast = actual − forecast; $ vs. LY = TY − LY. Positive is favorable.</div>
+  <div class="seg" id="pPer" style="margin-bottom:10px"><button class="chip on" data-p="wk">Prior week</button><button class="chip" data-p="qtd">Quarter to date</button><button class="chip" data-p="ytd">Year to date</button></div>
+  <div class="scroll"><table id="pT"></table></div>
+  <div class="note" id="pFoot"></div>
+ </div>
+</section>
+
+<!-- WOS -->
+<section class="view" id="wos">
+ <div class="caps" style="margin-top:22px">Store &amp; DC weeks of supply · Month end</div>
+ <h1 id="wTitle">Weeks of supply vs. last year</h1>
+ <div class="sub">Month-end inventory at cost from the Inventory Table, over average weekly COGS (or units) sold in the same fiscal month from Sales History.</div>
+ <div class="filters">
+  <div class="f"><label for="wMon">Month end (TY)</label><select id="wMon"></select></div>
+  <div class="f"><label for="wLoc">Location</label><select id="wLoc"></select></div>
+  <div class="f"><label>View</label><div class="seg" id="wView"><button class="chip on" data-v="$">$ COGS</button><button class="chip" data-v="u">Units</button></div></div>
+  <div class="f"><label>Columns</label><div class="seg"><button class="chip" id="wAvg">Show avg wk</button><button class="chip" id="wAll">Show all depts</button></div></div>
+ </div>
+ <div class="kpis" id="wK"></div>
+ <div class="section">
+  <div class="caps">By division &amp; department</div>
+  <h2>Inventory, rate of sale and weeks of supply</h2>
+  <div class="h2s">Click a division to open its departments. Hidden departments still count in the division and grand totals.</div>
+  <div class="scroll"><table id="wT"></table></div>
+  <div class="note" id="wFoot"></div>
+ </div>
+</section>
+
+<!-- INVENTORY GRAPHS -->
+<section class="view" id="inv">
+ <div class="caps" style="margin-top:22px">Inventory over time</div>
+ <h1>DC &amp; store inventory, TY vs. LY</h1>
+ <div class="sub">Month-end inventory from the Inventory Table, all DCs in one graph and all stores combined in the other.</div>
+ <div class="filters">
+  <div class="f"><label>Measure</label><div class="seg" id="iMeas"><button class="chip on" data-m="$">COG$</button><button class="chip" data-m="u">Units</button></div></div>
+  <div class="f"><label for="iDc">DC</label><select id="iDc"></select></div>
+  <div class="f"><label for="iSt">Store</label><select id="iSt"></select></div>
+ </div>
+ <div class="section">
+  <div class="caps">Distribution centers</div>
+  <h2 id="iDcT">DC inventory</h2>
+  <div class="legend"><span style="--c:var(--navy)">TY</span><span class="d" style="--c:var(--gray)">LY</span></div>
+  <div class="fig"><svg id="iDcCh"></svg></div>
+  <div class="scroll" style="margin-top:14px"><table id="iDcTb"></table></div>
+ </div>
+ <div class="section">
+  <div class="caps">Stores</div>
+  <h2 id="iStT">Store inventory</h2>
+  <div class="legend"><span style="--c:var(--navy)">TY</span><span class="d" style="--c:var(--gray)">LY</span></div>
+  <div class="fig"><svg id="iStCh"></svg></div>
+  <div class="scroll" style="margin-top:14px"><table id="iStTb"></table></div>
+  <div class="note">The DC graph was specified by week, but the Inventory Table holds month-end snapshots only, so both graphs are monthly. A weekly DC inventory snapshot would allow a weekly DC graph.</div>
+ </div>
+</section>
+
+<style>
+.method{margin-top:44px;border-top:1px solid var(--hair);padding-top:16px}
+footer{margin-top:36px;border-top:2px solid var(--navy);padding-top:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+footer .pg{font-family:'Playfair Display',Georgia,serif;font-style:italic;color:var(--gray);font-size:13px}
+</style>
+<div class="method">
+ <div class="caps">Method &amp; 53rd week</div>
+ <div class="note">
+ <b>Source:</b> Sales History Data.xlsx (sales, refreshed through Dec 5, 2026); Dashboard Views.xlsx — Inventory Table and Forecast table tabs. TY = fiscal 2026 (Dec 28, 2025 – Jan 2, 2027); LY = fiscal 2025 (Dec 29, 2024 – Dec 27, 2025).<br>
+ <b>53rd week:</b> fiscal 2026 has 53 weeks. Weeks are compared by fiscal week number (wk 1 TY vs. wk 1 LY). Q4 TY runs weeks 40–53 and December TY has 6 weeks, matching the Forecast table. Week 53 has no LY week, so vs. LY shows “—” for week 53 and quarter-to-date vs. LY leaves week 53 out of both sides.<br>
+ <b>Weeks of supply:</b> average weekly = fiscal-month total ÷ weeks in that fiscal month (4-4-5; TY Dec = 6). DC and network views use sales from all stores; a single store uses its own sales.<br>
+ <b>Forecast basis:</b> By design, the Forecast table shows elapsed weeks at actual, matching the company sales flash. Forecast comparisons therefore reflect the current quarter only, and YTD vs. forecast equals the Q4 variance. YTD vs. LY is the full-year comparison.<br>
+ <b>Stores:</b> Rehoboth Beach (905) has no TY sales after wk 20 and no forecast after wk 20. San Marcos (907) has no LY sales. “Comp stores” counts only stores with both TY and LY sales in the period shown.
+ </div>
+</div>
+<footer><div class="caps">Serena &amp; Lily · Internal · Outlet Operations</div><div class="pg">Control Tower</div></footer>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fm=(v,d=0)=>v==null||!isFinite(v)?'—':(v<0?'−':'')+'$'+Math.abs(v).toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d});
+const fk=v=>v==null||!isFinite(v)?'—':Math.abs(v)>=1e6?(v<0?'−':'')+'$'+(Math.abs(v)/1e6).toFixed(2)+'M':(v<0?'−':'')+'$'+Math.round(Math.abs(v)/1e3).toLocaleString()+'K';
+const fn=v=>v==null||!isFinite(v)?'—':(v<0?'−':'')+Math.round(Math.abs(v)).toLocaleString('en-US');
+const fp=v=>v==null||!isFinite(v)?'—':(v>0?'+':v<0?'−':'')+Math.abs(v*100).toFixed(1)+'%';
+const fw=v=>v==null||!isFinite(v)?'—':v.toFixed(1);
+const sg=(v,s)=>`<span class="${v>0?'pos':v<0?'neg':''}">${s}</span>`;
+const fd=v=>v==null||!isFinite(v)?'—':(v>0?'+':v<0?'−':'')+'$'+Math.round(Math.abs(v)).toLocaleString('en-US');
+const pct=(a,b)=>b?(a-b)/Math.abs(b):null;
+let D, st={tab:'perf',wk:48,store:'all',pm:0,per:'wk',mon:10,loc:'dc',wv:'$',avg:false,all:false,open:new Set(),im:'$',dc:'dc',str:'str'};
+
+/* tabs */
+function show(t){st.tab=t;$$('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$$('.view').forEach(v=>v.classList.toggle('on',v.id===t));render();}
+$$('.tab').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.t;}));
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['perf','wos','inv'].includes(h))show(h);});
+function chips(sel,key,attr,conv=x=>x){$$(sel+' .chip').forEach(b=>b.addEventListener('click',()=>{st[key]=conv(b.dataset[attr]);$$(sel+' .chip').forEach(c=>c.classList.toggle('on',c===b));render();}));}
+
+/* line chart */
+function lineChart(svg,labels,series,fmt,hi){
+ const draw=()=>{const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const narrow=W<520;
+  const L=narrow?44:64,R=12,T=12,B=28,iw=W-L-R,ih=H-T-B;
+  const all=series.flatMap(s=>s.v).filter(v=>v!=null&&isFinite(v));
+  let mx=Math.max(...all,0),mn=Math.min(...all,0);if(mx===mn)mx=mn+1;
+  const step=Math.pow(10,Math.floor(Math.log10((mx-mn)/4)));const nice=[1,2,2.5,5,10].map(m=>m*step).find(s=>(mx-mn)/s<=5)||step*10;
+  mx=Math.ceil(mx/nice)*nice;mn=Math.floor(mn/nice)*nice;
+  const x=i=>L+(labels.length<2?iw/2:i*iw/(labels.length-1)),y=v=>T+ih-(v-mn)/(mx-mn)*ih;
+  let g='';for(let v=mn;v<=mx+1e-9;v+=nice){g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--hair)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--gray)">${esc(fmt(v))}</text>`;}
+  const ev=Math.ceil(labels.length/(narrow?6:14));
+  labels.forEach((l,i)=>{if(i%ev===0||i===labels.length-1&&labels.length<20)g+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--gray)">${esc(l)}</text>`;});
+  if(hi!=null)g+=`<rect x="${x(hi)-Math.max(4,iw/labels.length/2)}" y="${T}" width="${Math.max(8,iw/labels.length)}" height="${ih}" fill="var(--soft)"/>`;
+  series.forEach(s=>{let p='',on=false;s.v.forEach((v,i)=>{if(v==null||!isFinite(v)){on=false;return;}p+=(on?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1);on=true;});
+   g+=`<path d="${p}" fill="none" stroke="${s.c}" stroke-width="${s.w||2}" ${s.d?'stroke-dasharray="5 4"':''}/>`;
+   if(s.dots)s.v.forEach((v,i)=>{if(v!=null&&isFinite(v))g+=`<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${s.c}"><title>${esc(s.n+' · '+labels[i]+': '+fmt(v))}</title></circle>`;});});
+  svg.innerHTML=g;};
+ svg._ro&&svg._ro.disconnect();const ro=new ResizeObserver(draw);ro.observe(svg);svg._ro=ro;draw();
+}
+
+/* ---------- PERFORMANCE ---------- */
+function perfAgg(loc,weeks,lyOK){const a=D.perf[loc];let r=[0,0,0,0,0,0];weeks.forEach(w=>{const v=a[w-1];for(let k=0;k<6;k++){if(k>=2&&k<4&&!lyOK(w))continue;r[k]+=v[k]||0;}});return r;}
+function renderPerf(){
+ const W=st.wk,q=D.wkinfo[W][0],qw=Object.keys(D.wkinfo).map(Number).filter(w=>D.wkinfo[w][0]===q&&w<=W);
+ const ytdW=Array.from({length:W},(_,i)=>i+1);const weeks=st.per==='wk'?[W]:st.per==='ytd'?ytdW:qw, lyOK=w=>w!==53, ly53=W===53&&st.per==='wk';
+ $('#pSub').textContent=`Prior week = fiscal week ${W} (ending ${new Date(D.wkend[W]+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}). Quarter to date = ${q}, weeks ${qw[0]}–${W}.`;
+ $('#pTblT').textContent=st.per==='wk'?`Week ${W} by store`:st.per==='ytd'?`Fiscal year to date (wks 1–${W}) by store`:`${q} to date (wks ${qw[0]}–${W}) by store`;
+ const locs=Object.keys(D.stores);
+ const rows=locs.map(l=>({l,n:D.stores[l],r:perfAgg(l,weeks,lyOK)}));
+ const tot=[0,0,0,0,0,0],comp=[0,0,0,0,0,0];
+ rows.forEach(o=>{o.r.forEach((v,k)=>tot[k]+=v);o.comp=o.r[0]>0&&o.r[2]>0;if(o.comp)o.r.forEach((v,k)=>comp[k]+=v);o.closed=!o.r[0]&&!o.r[4];});
+ const cell=(r)=>{const [s,g,ls,lg,fs,fg]=r;const L=ly53?null:1;
+  return `<td>${fm(s)}</td><td>${fm(fs)}</td><td>${sg(s-fs,fd(fs?s-fs:null))}</td><td>${sg(s-fs,fp(pct(s,fs)))}</td><td>${L&&ls?fm(ls):'—'}</td><td>${L&&ls?sg(s-ls,fd(s-ls)):'—'}</td><td>${L&&ls?sg(s-ls,fp(pct(s,ls))):'—'}</td>
+  <td class="bl">${fm(g)}</td><td>${fm(fg)}</td><td>${fg?sg(g-fg,fd(g-fg)):'—'}</td><td>${L&&lg?fm(lg):'—'}</td><td>${L&&lg?sg(g-lg,fd(g-lg)):'—'}</td><td>${s?(g/s*100).toFixed(1)+'%':'—'}</td>`;};
+ $('#pT').innerHTML=`<thead><tr><th></th><th class="grp" colspan="7">Net sales</th><th class="grp bl" colspan="6">Gross margin $</th></tr>
+ <tr><th>Store</th><th>Actual</th><th>Forecast</th><th>$ vs fcst</th><th>% vs fcst</th><th>LY</th><th>$ vs LY</th><th>% vs LY</th><th class="bl">Actual</th><th>Forecast</th><th>$ vs fcst</th><th>LY</th><th>$ vs LY</th><th>GM %</th></tr></thead><tbody>`+
+ rows.map(o=>`<tr class="${o.closed?'mute':''}"><td>${o.l} ${esc(o.n)}${o.closed?' (closed)':''}</td>${cell(o.r)}</tr>`).join('')+
+ `<tr class="tot"><td>Total · all stores</td>${cell(tot)}</tr><tr class="tot mute"><td>Comp stores</td>${cell(comp)}</tr></tbody>`;
+ $('#pFoot').textContent=(ly53?'Week 53 has no LY week, so vs. LY is blank. ':'')+(st.per==='qtd'&&W===53?'QTD vs. LY leaves week 53 out of both TY and LY. ':'')+(st.per==='ytd'?'YTD vs. forecast shows the current quarter only, because earlier weeks are actualized by design. ':'')+'Closed rows show LY only and still count in the all-stores LY total; use the comp stores row for like-for-like.';
+ // KPIs follow the selected period (week / quarter to date / year to date)
+ const agg=ws=>{const all=locs.reduce((x,l)=>perfAgg(l,ws,lyOK).map((v,k)=>x[k]+v),[0,0,0,0,0,0]);
+  const comp=locs.reduce((x,l)=>{const r=perfAgg(l,ws,lyOK);return r[0]>0&&r[2]>0?x.map((v,k)=>v+r[k]):x;},[0,0,0,0,0,0]);return{all,comp};};
+ const P=agg(weeks),PL=st.per==='wk'?`Week ${W}`:st.per==='ytd'?`YTD wks 1–${W}`:`${q} to date`;
+ const M=st.pm,ML=M?'gross margin':'net sales',A=P.all,C=P.comp;
+ $('#pK').innerHTML=[
+  [`${PL} ${ML}`,fm(A[M]),`${sg(A[M]-A[4+M],fd(A[M]-A[4+M]))} vs forecast (${fp(pct(A[M],A[4+M]))})${M&&A[0]?' · GM '+(A[1]/A[0]*100).toFixed(1)+'%':''}`],
+  [`${PL} ${ML} vs LY · comp`,fp(pct(C[M],C[2+M])),st.per==='wk'&&W===53?'No LY week 53':`Comp stores ${fd(C[M]-C[2+M])} vs LY`],
+  [`${PL} forecast ${ML}`,fm(A[4+M]),`Actual is ${fp(pct(A[M],A[4+M]))} vs forecast`],
+  [`${PL} ${ML} vs LY · all stores`,fp(pct(A[M],A[2+M])),`${fd(A[M]-A[2+M])} vs LY, incl. closed and new stores`]
+ ].map(k=>`<div class="kpi"><div class="caps">${k[0]}</div><div class="v">${k[1]}</div><div class="n">${k[2]}</div></div>`).join('');
+ // chart
+ const ls=st.store==='all'?locs:[st.store],m=st.pm,wl=Array.from({length:53},(_,i)=>i+1);
+ const ser=(k)=>wl.map(w=>{let s=0,any=false;ls.forEach(l=>{const v=D.perf[l][w-1][k];if(v!=null){s+=v;any=true;}});return any?s:null;});
+ const ty=ser(m),fc=ser(4+m),lyv=ser(2+m);ty.forEach((v,i)=>{if(i+1>D.lastTY)ty[i]=null;});
+ $('#pChT').textContent=`Weekly ${m?'gross margin $':'net sales'} · ${st.store==='all'?'all stores':st.store+' '+D.stores[st.store]}`;
+ lineChart($('#pCh'),wl.map(w=>'W'+w),[{n:'LY',v:lyv,c:'var(--gray)',w:1.5},{n:'Forecast',v:fc,c:'#B08D57',d:1},{n:'TY actual',v:ty,c:'var(--navy)',w:2.5}],fk,W-1);
+}
+
+/* ---------- WOS ---------- */
+const DCS=()=>Object.keys(D.dcs),STS=()=>Object.keys(D.stores);
+function locSet(k){return k==='dc'?DCS():k==='str'?STS():k==='net'?[...DCS(),...STS()]:[k];}
+function salesSet(k){return STS().includes(k)?[k]:STS();}
+function wosData(){
+ const m=st.mon,il=new Set(locSet(st.loc)),sl=new Set(salesSet(st.loc)),u=st.wv==='u';
+ const t={},add=(div,dep,key,v)=>{t[div]??={};t[div][dep]??={iT:0,iL:0,sT:0,sL:0};t[div][dep][key]+=v;};
+ D.inv.forEach(r=>{if(r[1]===m&&il.has(r[2]))add(r[3],r[4],r[0]==='TY'?'iT':'iL',u?r[6]:r[5]);});
+ D.sales.forEach(r=>{if(r[1]===m&&sl.has(r[2]))add(r[3],r[4],r[0]==='TY'?'sT':'sL',u?r[6]:r[5]);});
+ const wT=D.wpm.TY[m],wL=D.wpm.LY[m];
+ const fin=o=>({...o,aT:o.sT/wT,aL:o.sL/wL,wosT:o.sT>0?o.iT/(o.sT/wT):null,wosL:o.sL>0?o.iL/(o.sL/wL):null,var:o.iL?(o.iT-o.iL)/o.iL:null});
+ const sum=a=>a.reduce((s,o)=>({iT:s.iT+o.iT,iL:s.iL+o.iL,sT:s.sT+o.sT,sL:s.sL+o.sL}),{iT:0,iL:0,sT:0,sL:0});
+ const divs=Object.keys(t).sort((a,b)=>a==='Unassigned'?1:b==='Unassigned'?-1:a.localeCompare(b)).map(d=>{const deps=Object.entries(t[d]).map(([n,o])=>({n,...fin(o)})).sort((a,b)=>a.n.localeCompare(b.n));return{n:d,deps,...fin(sum(deps))};});
+ return{divs,tot:fin(sum(divs)),wT,wL};
+}
+const HIDE=/replacement parts|swatches|unassigned|pillows and throws/i;
+function renderWos(){
+ const {divs,tot,wT,wL}=wosData(),u=st.wv==='u',F=u?fn:fm,lab=$('#wLoc').selectedOptions[0].textContent;
+ $('#wTitle').textContent=`${lab} weeks of supply · ${MON[st.mon]} month end`;
+ const dW=(tot.wosT??0)-(tot.wosL??0);
+ $('#wK').innerHTML=[
+  [`${u?'On hand units':'Inventory COG$'} · TY`,F(tot.iT),`LY ${F(tot.iL)} · ${sg(-(tot.var||0),fp(tot.var))} vs LY`],
+  [`Avg weekly ${u?'units sold':'COGS'} · TY`,F(tot.aT),`LY ${F(tot.aL)} · ${MON[st.mon]} has ${wT} wks TY, ${wL} LY`],
+  ['Weeks of supply · TY',fw(tot.wosT),`LY ${fw(tot.wosL)} weeks`],
+  ['Change in WOS',(dW>0?'+':dW<0?'−':'')+Math.abs(dW).toFixed(1),`weeks vs LY · ${dW<0?'leaner':'heavier'} than last year`]
+ ].map(k=>`<div class="kpi"><div class="caps">${k[0]}</div><div class="v">${k[1]}</div><div class="n">${k[2]}</div></div>`).join('');
+ const A=st.avg;
+ const row=(o,cls,name,attr='')=>`<tr class="${cls}" ${attr}><td>${esc(name)}</td><td>${F(o.iT)}</td><td>${F(o.iL)}</td><td>${o.iL?sg(-(o.var),fp(o.var)):'—'}</td>${A?`<td class="bl">${F(o.aT)}</td><td>${F(o.aL)}</td>`:''}<td class="bl">${fw(o.wosT)}</td><td>${fw(o.wosL)}</td><td>${o.wosT!=null&&o.wosL!=null?sg(o.wosL-o.wosT,(o.wosT-o.wosL>0?'+':'−')+Math.abs(o.wosT-o.wosL).toFixed(1)):'—'}</td></tr>`;
+ let hidden=0;
+ $('#wT').innerHTML=`<thead><tr><th>Division / department</th><th>${u?'OH U':'COG$'} TY</th><th>${u?'OH U':'COG$'} LY</th><th>Var %</th>${A?`<th class="bl">Avg wk TY</th><th>Avg wk LY</th>`:''}<th class="bl">WOS TY</th><th>WOS LY</th><th>Δ WOS</th></tr></thead><tbody>`+
+  divs.map(d=>{const op=st.open.has(d.n);let h=row(d,'div'+(op?' open':''),d.n,`data-d="${esc(d.n)}"`);
+   if(op)d.deps.forEach(p=>{if(!st.all&&HIDE.test(p.n)){hidden++;return;}h+=row(p,'dept',p.n);});return h;}).join('')+row(tot,'tot','Grand total')+'</tbody>';
+ $$('#wT tr.div').forEach(tr=>tr.addEventListener('click',()=>{const n=tr.dataset.d;st.open.has(n)?st.open.delete(n):st.open.add(n);renderWos();}));
+ $('#wFoot').textContent=`${salesSet(st.loc).length>1?'Rate of sale uses all stores’ sales.':'Rate of sale uses this store’s own sales.'} ${hidden?hidden+' small departments hidden in open divisions (still in totals). ':''}Var % = TY vs LY inventory; Δ WOS green means fewer weeks on hand than LY.`;
+}
+
+/* ---------- INVENTORY GRAPHS ---------- */
+function invSeries(k){const s=new Set(locSet(k)),u=st.im==='u',T=Array(12).fill(null),L=Array(12).fill(null);
+ D.inv.forEach(r=>{if(!s.has(r[2]))return;const a=r[0]==='TY'?T:L;a[r[1]]=(a[r[1]]||0)+(u?r[6]:r[5]);});return{T,L};}
+function invBlock(k,ch,tb,tt,name){const {T,L}=invSeries(k),u=st.im==='u',F=u?fn:fk;
+ $(tt).textContent=`${name} · month-end ${u?'on-hand units':'inventory COG$'}`;
+ lineChart($(ch),MON,[{n:'LY',v:L,c:'var(--gray)',d:1,dots:1},{n:'TY',v:T,c:'var(--navy)',w:2.5,dots:1}],u?(v=>Math.abs(v)>=1e3?Math.round(v/1e3)+'K':fn(v)):fk);
+ $(tb).innerHTML=`<thead><tr><th></th>${MON.map(m=>`<th>${m}</th>`).join('')}</tr></thead><tbody><tr><td>TY</td>${T.map(v=>`<td>${F(v)}</td>`).join('')}</tr><tr class="mute"><td>LY</td>${L.map(v=>`<td>${F(v)}</td>`).join('')}</tr><tr><td>Var %</td>${T.map((v,i)=>`<td>${v!=null&&L[i]?sg(-(v-L[i]),fp((v-L[i])/L[i])):'—'}</td>`).join('')}</tr></tbody>`;}
+function renderInv(){invBlock(st.dc,'#iDcCh','#iDcTb','#iDcT',$('#iDc').selectedOptions[0].textContent);invBlock(st.str,'#iStCh','#iStTb','#iStT',$('#iSt').selectedOptions[0].textContent);}
+
+function render(){if(!D)return;({perf:renderPerf,wos:renderWos,inv:renderInv})[st.tab]();}
+
+fetch('data.json').then(r=>r.json()).then(d=>{D=d;
+ st.wk=D.lastTY;st.mon=MON.indexOf(D.invTYlast);
+ $('#asof').innerHTML=`Sales through wk ${D.lastTY} · <i>${new Date(D.wkend[D.lastTY]+'T12:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}</i>`;
+ $('#pWeek').innerHTML=Array.from({length:D.lastTY},(_,i)=>i+1).reverse().map(w=>`<option value="${w}">Wk ${w} · ${D.wkinfo[w][0]} · ends ${D.wkend[w].slice(5).replace('-','/')}</option>`).join('');
+ $('#pStore').innerHTML=`<option value="all">All stores</option>`+Object.entries(D.stores).map(([k,n])=>`<option value="${k}">${k} ${esc(n)}</option>`).join('');
+ $('#wMon').innerHTML=MON.slice(0,st.mon+1).map((m,i)=>`<option value="${i}">${m}</option>`).reverse().join('');
+ const locOpts=`<option value="dc">All DCs</option><option value="str">All stores</option><option value="net">Total network (DC + stores)</option>`+Object.entries(D.dcs).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('')+Object.entries(D.stores).map(([k,n])=>`<option value="${k}">${k} ${esc(n)}</option>`).join('');
+ $('#wLoc').innerHTML=locOpts;
+ $('#iDc').innerHTML=`<option value="dc">All DCs</option>`+Object.entries(D.dcs).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
+ $('#iSt').innerHTML=`<option value="str">All stores</option>`+Object.entries(D.stores).map(([k,n])=>`<option value="${k}">${k} ${esc(n)}</option>`).join('');
+ $('#pWeek').addEventListener('change',e=>{st.wk=+e.target.value;render();});
+ $('#pStore').addEventListener('change',e=>{st.store=e.target.value;render();});
+ $('#wMon').addEventListener('change',e=>{st.mon=+e.target.value;render();});
+ $('#wLoc').addEventListener('change',e=>{st.loc=e.target.value;render();});
+ $('#iDc').addEventListener('change',e=>{st.dc=e.target.value;render();});
+ $('#iSt').addEventListener('change',e=>{st.str=e.target.value;render();});
+ $('#wAvg').addEventListener('click',e=>{st.avg=!st.avg;e.target.classList.toggle('on',st.avg);render();});
+ $('#wAll').addEventListener('click',e=>{st.all=!st.all;e.target.classList.toggle('on',st.all);render();});
+ chips('#pMeas','pm','m',Number);chips('#pPer','per','p');chips('#wView','wv','v');chips('#iMeas','im','m');
+ const h=location.hash.slice(1);show(['perf','wos','inv'].includes(h)?h:'perf');
+}).catch(()=>{$('#asof').textContent='Data failed to load';});
+}
+</script>
+</body></html>
