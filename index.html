@@ -121,7 +121,7 @@ tr.dept td:first-child{padding-left:26px;font-weight:400;color:var(--body)}
  <div class="section">
   <div class="caps">By division &amp; department</div>
   <h2>Inventory, rate of sale and weeks of supply</h2>
-  <div class="h2s">Click a division to open its departments. Hidden departments still count in the division and grand totals.</div>
+  <div class="h2s">Click a division to open its departments. Small departments are hidden until you click Show all depts, which also opens every division. Hidden departments still count in totals.</div>
   <div class="scroll"><table id="wT"></table></div>
   <div class="note" id="wFoot"></div>
  </div>
@@ -315,7 +315,7 @@ fetch('data.json').then(r=>r.json()).then(d=>{D=d;
  $('#iDc').addEventListener('change',e=>{st.dc=e.target.value;render();});
  $('#iSt').addEventListener('change',e=>{st.str=e.target.value;render();});
  $('#wAvg').addEventListener('click',e=>{st.avg=!st.avg;e.target.classList.toggle('on',st.avg);render();});
- $('#wAll').addEventListener('click',e=>{st.all=!st.all;e.target.classList.toggle('on',st.all);render();});
+ $('#wAll').addEventListener('click',e=>{st.all=!st.all;e.target.classList.toggle('on',st.all);if(st.all)D.inv.forEach(r=>st.open.add(r[3]));render();});
  chips('#pMeas','pm','m',Number);chips('#pPer','per','p');chips('#wView','wv','v');chips('#iMeas','im','m');
  const h=location.hash.slice(1);show(['perf','wos','inv'].includes(h)?h:'perf');
 }).catch(()=>{$('#asof').textContent='Data failed to load';});
