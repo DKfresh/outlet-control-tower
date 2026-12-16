@@ -15,6 +15,8 @@ body{margin:0;background:var(--bg);color:var(--body);font:14px/1.5 'Helvetica Ne
 .caps{text-transform:uppercase;letter-spacing:1.2px;font-size:10.5px;color:var(--gray)}
 h1,h2,.serif{font-family:'Playfair Display',Georgia,serif;font-weight:400;color:var(--navy)}
 .note{font-size:12px;color:var(--gray);line-height:1.6;margin-top:10px}
+.stamp{display:inline-block;margin-top:14px;background:var(--navy);color:var(--bg);padding:10px 16px;font-size:13px;letter-spacing:.3px;border-left:4px solid #B08D57}
+.stamp b{font-weight:600;letter-spacing:1px;text-transform:uppercase;font-size:11px;margin-right:6px}
 .pos{color:var(--pos)}.neg{color:var(--neg)}
 .scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -36,8 +38,8 @@ header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;
 </header>
 <nav class="tabs" role="tablist">
  <button class="tab on" data-t="perf">Performance to forecast</button>
- <button class="tab" data-t="wos">Month-end weeks of supply</button>
- <button class="tab" data-t="inv">DC &amp; store inventory</button>
+ <button class="tab" data-t="wos">DC &amp; Store Weeks of Supply by Month</button>
+ <button class="tab" data-t="inv">Historical DC &amp; Store Inventory by Month</button>
 </nav>
 
 <style>
@@ -84,23 +86,17 @@ tr.dept td:first-child{padding-left:26px;font-weight:400;color:var(--body)}
  <div class="caps" style="margin-top:22px">Store performance · Net sales &amp; gross margin</div>
  <h1 id="pTitle">Store performance to forecast</h1>
  <div class="sub" id="pSub"></div>
+ <div class="stamp" id="pStamp"></div>
  <div class="filters">
   <div class="f"><label for="pWeek">Fiscal week (prior week)</label><select id="pWeek"></select></div>
-  <div class="f"><label for="pStore">Chart scope</label><select id="pStore"></select></div>
   <div class="f"><label>Measure</label><div class="seg" id="pMeas"><button class="chip on" data-m="0">Net sales</button><button class="chip" data-m="1">GM$</button></div></div>
  </div>
  <div class="kpis" id="pK"></div>
  <div class="section">
-  <div class="caps">Trend</div>
-  <h2 id="pChT">Weekly actual vs. forecast vs. LY</h2>
-  <div class="legend"><span style="--c:var(--navy)">TY actual</span><span class="d" style="--c:#B08D57">Forecast</span><span style="--c:var(--gray)">LY</span></div>
-  <div class="fig"><svg id="pCh"></svg></div>
- </div>
- <div class="section">
   <div class="caps">By store</div>
   <h2 id="pTblT">Prior week, quarter to date &amp; year to date</h2>
   <div class="h2s">Actual vs. forecast vs. last year. $ vs. forecast = actual − forecast; $ vs. LY = TY − LY. Positive is favorable.</div>
-  <div class="seg" id="pPer" style="margin-bottom:10px"><button class="chip on" data-p="wk">Prior week</button><button class="chip" data-p="qtd">Quarter to date</button><button class="chip" data-p="ytd">Year to date</button></div>
+  <div class="seg" id="pPer" style="margin-bottom:10px"><button class="chip on" data-p="wk">Prior week</button><button class="chip" data-p="mtd">Month to date</button><button class="chip" data-p="qtd">Quarter to date</button><button class="chip" data-p="ytd">Year to date</button></div>
   <div class="scroll"><table id="pT"></table></div>
   <div class="note" id="pFoot"></div>
  </div>
@@ -108,8 +104,8 @@ tr.dept td:first-child{padding-left:26px;font-weight:400;color:var(--body)}
 
 <!-- WOS -->
 <section class="view" id="wos">
- <div class="caps" style="margin-top:22px">Store &amp; DC weeks of supply · Month end</div>
- <h1 id="wTitle">Weeks of supply vs. last year</h1>
+ <div class="caps" style="margin-top:22px">DC &amp; Store Weeks of Supply by Month</div>
+ <h1 id="wTitle">DC &amp; Store Weeks of Supply by Month</h1>
  <div class="sub">Month-end inventory at cost from the Inventory Table, over average weekly COGS (or units) sold in the same fiscal month from Sales History.</div>
  <div class="filters">
   <div class="f"><label for="wMon">Month end (TY)</label><select id="wMon"></select></div>
@@ -130,7 +126,7 @@ tr.dept td:first-child{padding-left:26px;font-weight:400;color:var(--body)}
 <!-- INVENTORY GRAPHS -->
 <section class="view" id="inv">
  <div class="caps" style="margin-top:22px">Inventory over time</div>
- <h1>DC &amp; store inventory, TY vs. LY</h1>
+ <h1>Historical DC &amp; Store Inventory by Month</h1>
  <div class="sub">Month-end inventory from the Inventory Table, all DCs in one graph and all stores combined in the other.</div>
  <div class="filters">
   <div class="f"><label>Measure</label><div class="seg" id="iMeas"><button class="chip on" data-m="$">COG$</button><button class="chip" data-m="u">Units</button></div></div>
@@ -217,9 +213,9 @@ function lineChart(svg,labels,series,fmt,hi){
 function perfAgg(loc,weeks,lyOK){const a=D.perf[loc];let r=[0,0,0,0,0,0];weeks.forEach(w=>{const v=a[w-1];for(let k=0;k<6;k++){if(k>=2&&k<4&&!lyOK(w))continue;r[k]+=v[k]||0;}});return r;}
 function renderPerf(){
  const W=st.wk,q=D.wkinfo[W][0],qw=Object.keys(D.wkinfo).map(Number).filter(w=>D.wkinfo[w][0]===q&&w<=W);
- const ytdW=Array.from({length:W},(_,i)=>i+1);const weeks=st.per==='wk'?[W]:st.per==='ytd'?ytdW:qw, lyOK=w=>w!==53, ly53=W===53&&st.per==='wk';
- $('#pSub').textContent=`Prior week = fiscal week ${W} (ending ${new Date(D.wkend[W]+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}). Quarter to date = ${q}, weeks ${qw[0]}–${W}.`;
- $('#pTblT').textContent=st.per==='wk'?`Week ${W} by store`:st.per==='ytd'?`Fiscal year to date (wks 1–${W}) by store`:`${q} to date (wks ${qw[0]}–${W}) by store`;
+ const ytdW=Array.from({length:W},(_,i)=>i+1);const mtdW=ytdW.filter(w=>D.wkinfo[w][1]===D.wkinfo[W][1]);const weeks=st.per==='wk'?[W]:st.per==='mtd'?mtdW:st.per==='ytd'?ytdW:qw, lyOK=w=>w!==53, ly53=W===53&&st.per==='wk';
+ $('#pSub').textContent=`Prior week = fiscal week ${W} (ending ${new Date(D.wkend[W]+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}). Month to date = fiscal month ${D.wkinfo[W][1]}, weeks ${mtdW[0]}–${W}. Quarter to date = ${q}, weeks ${qw[0]}–${W}.`;
+ $('#pTblT').textContent=st.per==='wk'?`Week ${W} by store`:st.per==='mtd'?`Month to date (wks ${mtdW[0]}–${W}) by store`:st.per==='ytd'?`Fiscal year to date (wks 1–${W}) by store`:`${q} to date (wks ${qw[0]}–${W}) by store`;
  const locs=Object.keys(D.stores);
  const rows=locs.map(l=>({l,n:D.stores[l],r:perfAgg(l,weeks,lyOK)}));
  const tot=[0,0,0,0,0,0],comp=[0,0,0,0,0,0];
@@ -235,7 +231,7 @@ function renderPerf(){
  // KPIs follow the selected period (week / quarter to date / year to date)
  const agg=ws=>{const all=locs.reduce((x,l)=>perfAgg(l,ws,lyOK).map((v,k)=>x[k]+v),[0,0,0,0,0,0]);
   const comp=locs.reduce((x,l)=>{const r=perfAgg(l,ws,lyOK);return r[0]>0&&r[2]>0?x.map((v,k)=>v+r[k]):x;},[0,0,0,0,0,0]);return{all,comp};};
- const P=agg(weeks),PL=st.per==='wk'?`Week ${W}`:st.per==='ytd'?`YTD wks 1–${W}`:`${q} to date`;
+ const P=agg(weeks),PL=st.per==='wk'?`Week ${W}`:st.per==='mtd'?`MTD wks ${mtdW[0]}–${W}`:st.per==='ytd'?`YTD wks 1–${W}`:`${q} to date`;
  const M=st.pm,ML=M?'gross margin':'net sales',A=P.all,C=P.comp;
  $('#pK').innerHTML=[
   [`${PL} ${ML}`,fm(A[M]),`${sg(A[M]-A[4+M],fd(A[M]-A[4+M]))} vs forecast (${fp(pct(A[M],A[4+M]))})${M&&A[0]?' · GM '+(A[1]/A[0]*100).toFixed(1)+'%':''}`],
@@ -247,9 +243,7 @@ function renderPerf(){
  const ls=st.store==='all'?locs:[st.store],m=st.pm,wl=Array.from({length:53},(_,i)=>i+1);
  const ser=(k)=>wl.map(w=>{let s=0,any=false;ls.forEach(l=>{const v=D.perf[l][w-1][k];if(v!=null){s+=v;any=true;}});return any?s:null;});
  const ty=ser(m),fc=ser(4+m),lyv=ser(2+m);ty.forEach((v,i)=>{if(i+1>D.lastTY)ty[i]=null;});
- $('#pChT').textContent=`Weekly ${m?'gross margin $':'net sales'} · ${st.store==='all'?'all stores':st.store+' '+D.stores[st.store]}`;
- lineChart($('#pCh'),wl.map(w=>'W'+w),[{n:'LY',v:lyv,c:'var(--gray)',w:1.5},{n:'Forecast',v:fc,c:'#B08D57',d:1},{n:'TY actual',v:ty,c:'var(--navy)',w:2.5}],fk,W-1);
-}
+  }
 
 /* ---------- WOS ---------- */
 const DCS=()=>Object.keys(D.dcs),STS=()=>Object.keys(D.stores);
@@ -300,17 +294,16 @@ function render(){if(!D)return;({perf:renderPerf,wos:renderWos,inv:renderInv})[s
 
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;
  st.wk=D.lastTY;st.mon=MON.indexOf(D.invTYlast);
+ $('#pStamp').innerHTML=`<b>Data updated</b> Sales through wk ${D.lastTY} (${new Date(D.wkend[D.lastTY]+'T12:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}) · Inventory through ${D.invTYlast} month end · Forecast: ${D.wkinfo[D.lastTY][0]} FY2026`;
  $('#asof').innerHTML=`Sales through wk ${D.lastTY} · <i>${new Date(D.wkend[D.lastTY]+'T12:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}</i>`;
  $('#pWeek').innerHTML=Array.from({length:D.lastTY},(_,i)=>i+1).reverse().map(w=>`<option value="${w}">Wk ${w} · ${D.wkinfo[w][0]} · ends ${D.wkend[w].slice(5).replace('-','/')}</option>`).join('');
- $('#pStore').innerHTML=`<option value="all">All stores</option>`+Object.entries(D.stores).map(([k,n])=>`<option value="${k}">${k} ${esc(n)}</option>`).join('');
- $('#wMon').innerHTML=MON.slice(0,st.mon+1).map((m,i)=>`<option value="${i}">${m}</option>`).reverse().join('');
- const locOpts=`<option value="dc">All DCs</option><option value="str">All stores</option><option value="net">Total network (DC + stores)</option>`+Object.entries(D.dcs).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('')+Object.entries(D.stores).map(([k,n])=>`<option value="${k}">${k} ${esc(n)}</option>`).join('');
+  $('#wMon').innerHTML=MON.slice(0,st.mon+1).map((m,i)=>`<option value="${i}">${m}</option>`).reverse().join('');
+ const locOpts=`<option value="dc">All DCs</option><option value="str">All stores</option><option value="net">Total network (DC + stores)</option>`+Object.entries(D.stores).map(([k,n])=>`<option value="${k}">${k} ${esc(n)}</option>`).join('');
  $('#wLoc').innerHTML=locOpts;
  $('#iDc').innerHTML=`<option value="dc">All DCs</option>`+Object.entries(D.dcs).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
  $('#iSt').innerHTML=`<option value="str">All stores</option>`+Object.entries(D.stores).map(([k,n])=>`<option value="${k}">${k} ${esc(n)}</option>`).join('');
  $('#pWeek').addEventListener('change',e=>{st.wk=+e.target.value;render();});
- $('#pStore').addEventListener('change',e=>{st.store=e.target.value;render();});
- $('#wMon').addEventListener('change',e=>{st.mon=+e.target.value;render();});
+  $('#wMon').addEventListener('change',e=>{st.mon=+e.target.value;render();});
  $('#wLoc').addEventListener('change',e=>{st.loc=e.target.value;render();});
  $('#iDc').addEventListener('change',e=>{st.dc=e.target.value;render();});
  $('#iSt').addEventListener('change',e=>{st.str=e.target.value;render();});
