@@ -26,7 +26,7 @@ h1,h2,.serif{font-family:'Playfair Display',Georgia,serif;font-weight:400;color:
 header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding-bottom:14px;border-bottom:2px solid var(--navy)}
 .wordmark{font-family:'Playfair Display',Georgia,serif;font-size:26px;letter-spacing:3px;color:var(--navy)}
 .meta{text-align:right;line-height:1.6}
-.meta i{font-style:italic;text-transform:none;letter-spacing:0;color:var(--navy);font-family:'Playfair Display',Georgia,serif;font-size:13px}
+.meta i{font-style:normal;text-transform:none;letter-spacing:0;color:#14171b;background:#FFE14D;padding:1px 7px;font-family:'Playfair Display',Georgia,serif;font-size:15px}
 .tabs{display:flex;gap:28px;margin-top:20px;border-bottom:1px solid var(--hair);flex-wrap:wrap}
 .tab{background:none;border:0;padding:10px 0 12px;min-height:44px;cursor:pointer;font:inherit;text-transform:uppercase;letter-spacing:1.2px;font-size:11px;color:var(--gray);border-bottom:2px solid transparent;margin-bottom:-1px}
 .tab.on{color:var(--navy);border-bottom-color:var(--navy)}
@@ -39,7 +39,8 @@ header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;
 <nav class="tabs" role="tablist">
  <button class="tab on" data-t="perf">Performance to forecast</button>
  <button class="tab" data-t="wos">DC &amp; Store Weeks of Supply by Month</button>
- <button class="tab" data-t="inv">Historical DC &amp; Store Inventory by Month</button>
+ <button class="tab" data-t="inv">Historical Store Inventory by Month</button>
+ <button class="tab" data-t="dcw">Historical DC Inventory by Week</button>
 </nav>
 
 <style>
@@ -126,19 +127,11 @@ tr.dept td:first-child{padding-left:26px;font-weight:400;color:var(--body)}
 <!-- INVENTORY GRAPHS -->
 <section class="view" id="inv">
  <div class="caps" style="margin-top:22px">Inventory over time</div>
- <h1>Historical DC &amp; Store Inventory by Month</h1>
- <div class="sub">Month-end inventory from the Inventory Table, all DCs in one graph and all stores combined in the other.</div>
+ <h1>Historical Store Inventory by Month</h1>
+ <div class="sub">Month-end inventory by store, this year (TY) vs. last year (LY). Choose All stores or a single store.</div>
  <div class="filters">
   <div class="f"><label>Measure</label><div class="seg" id="iMeas"><button class="chip on" data-m="$">COG$</button><button class="chip" data-m="u">Units</button></div></div>
-  <div class="f"><label for="iDc">DC</label><select id="iDc"></select></div>
   <div class="f"><label for="iSt">Store</label><select id="iSt"></select></div>
- </div>
- <div class="section">
-  <div class="caps">Distribution centers</div>
-  <h2 id="iDcT">DC inventory</h2>
-  <div class="legend"><span style="--c:var(--navy)">TY</span><span class="d" style="--c:var(--gray)">LY</span></div>
-  <div class="fig"><svg id="iDcCh"></svg></div>
-  <div class="scroll" style="margin-top:14px"><table id="iDcTb"></table></div>
  </div>
  <div class="section">
   <div class="caps">Stores</div>
@@ -146,7 +139,24 @@ tr.dept td:first-child{padding-left:26px;font-weight:400;color:var(--body)}
   <div class="legend"><span style="--c:var(--navy)">TY</span><span class="d" style="--c:var(--gray)">LY</span></div>
   <div class="fig"><svg id="iStCh"></svg></div>
   <div class="scroll" style="margin-top:14px"><table id="iStTb"></table></div>
-  <div class="note">The DC graph was specified by week, but the Inventory Table holds month-end snapshots only, so both graphs are monthly. A weekly DC inventory snapshot would allow a weekly DC graph.</div>
+  <div class="note">Monthly, because the Inventory History file holds month-end snapshots. DC inventory by week is on its own tab.</div>
+ </div>
+</section>
+
+<section class="view" id="dcw">
+ <div class="caps" style="margin-top:22px">Historical DC inventory · Weekly</div>
+ <h1>Historical DC Inventory by Week</h1>
+ <div class="sub">All DCs combined, weekly inventory this year (TY) vs. last year (LY). Source: TY LY DC Inventory Wk Table for Graph.xlsx.</div>
+ <div class="filters">
+  <div class="f"><label>Measure</label><div class="seg" id="dMeas"><button class="chip on" data-m="$">COG$</button><button class="chip" data-m="u">Units</button></div></div>
+ </div>
+ <div class="kpis" id="dK"></div>
+ <div class="section">
+  <div class="caps" id="dCap">COG$ on hand</div>
+  <h2 id="dT">All DCs, weekly</h2>
+  <div class="legend"><span style="--c:var(--navy)">TY</span><span class="d" style="--c:var(--gray)">LY</span></div>
+  <div class="fig"><svg id="dCh"></svg></div>
+  <div class="note" id="dN"></div>
  </div>
 </section>
 
@@ -186,7 +196,7 @@ let D, st={tab:'perf',wk:48,store:'all',pm:0,per:'wk',mon:10,loc:'dc',wv:'$',avg
 /* tabs */
 function show(t){st.tab=t;$$('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$$('.view').forEach(v=>v.classList.toggle('on',v.id===t));render();}
 $$('.tab').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.t;}));
-window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['perf','wos','inv'].includes(h))show(h);});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['perf','wos','inv','dcw'].includes(h))show(h);});
 function chips(sel,key,attr,conv=x=>x){$$(sel+' .chip').forEach(b=>b.addEventListener('click',()=>{st[key]=conv(b.dataset[attr]);$$(sel+' .chip').forEach(c=>c.classList.toggle('on',c===b));render();}));}
 
 /* line chart */
@@ -288,9 +298,32 @@ function invBlock(k,ch,tb,tt,name){const {T,L}=invSeries(k),u=st.im==='u',F=u?fn
  $(tt).textContent=`${name} · month-end ${u?'on-hand units':'inventory COG$'}`;
  lineChart($(ch),MON,[{n:'LY',v:L,c:'var(--gray)',d:1,dots:1},{n:'TY',v:T,c:'var(--navy)',w:2.5,dots:1}],u?(v=>Math.abs(v)>=1e3?Math.round(v/1e3)+'K':fn(v)):fk);
  $(tb).innerHTML=`<thead><tr><th></th>${MON.map(m=>`<th>${m}</th>`).join('')}</tr></thead><tbody><tr><td>TY</td>${T.map(v=>`<td>${F(v)}</td>`).join('')}</tr><tr class="mute"><td>LY</td>${L.map(v=>`<td>${F(v)}</td>`).join('')}</tr><tr><td>Var %</td>${T.map((v,i)=>`<td>${v!=null&&L[i]?sg(-(v-L[i]),fp((v-L[i])/L[i])):'—'}</td>`).join('')}</tr></tbody>`;}
-function renderInv(){invBlock(st.dc,'#iDcCh','#iDcTb','#iDcT',$('#iDc').selectedOptions[0].textContent);invBlock(st.str,'#iStCh','#iStTb','#iStT',$('#iSt').selectedOptions[0].textContent);}
+function renderInv(){invBlock(st.str,'#iStCh','#iStTb','#iStT',$('#iSt').selectedOptions[0].textContent);}
 
-function render(){if(!D)return;({perf:renderPerf,wos:renderWos,inv:renderInv})[st.tab]();}
+/* ---------- HISTORICAL DC BY WEEK ---------- */
+function renderDcw(){
+ const DW=D.dcw,u=st.dm==='u',src=u?DW.uly:DW.ly,ty=u?DW.uty:DW.ty,W=D.lastTY,F=u?fn:fm;
+ $('#dCap').textContent=u?'Units on hand':'COG$ on hand';
+ $('#dT').textContent=`All DCs, weekly ${u?'units':'COG$'} · TY vs. LY`;
+ if(u&&!ty.some(v=>v!=null)){
+  $('#dK').innerHTML='';$('#dCh').innerHTML='';
+  $('#dN').textContent='Units are not in the source file yet. Fill in the 2025 and 2026 units columns (D and E) of TY LY DC Inventory Wk Table for Graph.xlsx and refresh.';
+  return;
+ }
+ const cur=ty[W-1],prv=src[W-1];
+ const seen=ty.slice(0,W).map((v,i)=>[v,i+1]).filter(x=>x[0]!=null);
+ const low=seen.length?seen.reduce((a,b)=>b[0]<a[0]?b:a):[null,null];
+ $('#dK').innerHTML=[
+  [`Week ${W} ${u?'units':'COG$'} · TY`,F(cur),`LY same week ${F(prv)}`],
+  [`Change vs. LY · week ${W}`,fp(pct(cur,prv)),`${sg(cur-prv,fd(cur-prv))} vs. last year`],
+  ['Lowest TY week so far',F(low[0]),low[1]?`Week ${low[1]}`:'—']
+ ].map(k=>`<div class="kpi"><div class="caps">${k[0]}</div><div class="v">${k[1]}</div><div class="n">${k[2]}</div></div>`).join('');
+ lineChart($('#dCh'),Array.from({length:src.length},(_,i)=>'W'+(i+1)),[{n:'LY',v:src,c:'var(--gray)',w:1.5,d:1},{n:'TY',v:ty,c:'var(--navy)',w:2.5}],u?(v=>Math.abs(v)>=1e3?Math.round(v/1e3)+'K':fn(v)):fk);
+ const notes=Object.entries(DW.notes||{}).map(([w,t])=>`Week ${w}: ${t}`).join('. ');
+ $('#dN').textContent=(notes?notes+'. ':'')+`TY weeks after ${W} are not in the file yet.`;
+}
+
+function render(){if(!D)return;({perf:renderPerf,wos:renderWos,inv:renderInv,dcw:renderDcw})[st.tab]();}
 
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;
  st.wk=D.lastTY;st.mon=MON.indexOf(D.invTYlast);
@@ -300,17 +333,15 @@ fetch('data.json').then(r=>r.json()).then(d=>{D=d;
   $('#wMon').innerHTML=MON.slice(0,st.mon+1).map((m,i)=>`<option value="${i}">${m}</option>`).reverse().join('');
  const locOpts=`<option value="dc">All DCs</option><option value="str">All stores</option><option value="net">Total network (DC + stores)</option>`+Object.entries(D.stores).map(([k,n])=>`<option value="${k}">${k} ${esc(n)}</option>`).join('');
  $('#wLoc').innerHTML=locOpts;
- $('#iDc').innerHTML=`<option value="dc">All DCs</option>`+Object.entries(D.dcs).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
- $('#iSt').innerHTML=`<option value="str">All stores</option>`+Object.entries(D.stores).map(([k,n])=>`<option value="${k}">${k} ${esc(n)}</option>`).join('');
+  $('#iSt').innerHTML=`<option value="str">All stores</option>`+Object.entries(D.stores).map(([k,n])=>`<option value="${k}">${k} ${esc(n)}</option>`).join('');
  $('#pWeek').addEventListener('change',e=>{st.wk=+e.target.value;render();});
   $('#wMon').addEventListener('change',e=>{st.mon=+e.target.value;render();});
  $('#wLoc').addEventListener('change',e=>{st.loc=e.target.value;render();});
- $('#iDc').addEventListener('change',e=>{st.dc=e.target.value;render();});
- $('#iSt').addEventListener('change',e=>{st.str=e.target.value;render();});
+  $('#iSt').addEventListener('change',e=>{st.str=e.target.value;render();});
  $('#wAvg').addEventListener('click',e=>{st.avg=!st.avg;e.target.classList.toggle('on',st.avg);render();});
- $('#wAll').addEventListener('click',e=>{st.all=!st.all;e.target.classList.toggle('on',st.all);if(st.all)D.inv.forEach(r=>st.open.add(r[3]));render();});
- chips('#pMeas','pm','m',Number);chips('#pPer','per','p');chips('#wView','wv','v');chips('#iMeas','im','m');
- const h=location.hash.slice(1);show(['perf','wos','inv'].includes(h)?h:'perf');
+ $('#wAll').addEventListener('click',e=>{st.all=!st.all;e.target.classList.toggle('on',st.all);if(st.all)D.inv.forEach(r=>st.open.add(r[3]));else st.open.clear();render();});
+ chips('#pMeas','pm','m',Number);chips('#pPer','per','p');chips('#wView','wv','v');chips('#iMeas','im','m');chips('#dMeas','dm','m');
+ const h=location.hash.slice(1);show(['perf','wos','inv','dcw'].includes(h)?h:'perf');
 }).catch(()=>{$('#asof').textContent='Data failed to load';});
 }
 </script>
